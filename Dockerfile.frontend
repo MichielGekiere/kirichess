@@ -49,9 +49,11 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack 
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 # The base digest can trail Alpine's security fixes by days, and the image scan fails the release on
-# a fixed HIGH in the meantime (CVE-2026-107891 in musl, CVE-2026-85091 in zlib). Naming the packages
-# pulls the patched versions into the runner, the stage that ships, whatever the digest carries.
-RUN apk upgrade --no-cache musl musl-utils zlib
+# a fixed HIGH in the meantime (CVE-2026-107891 in musl, CVE-2026-85091 in zlib; 2026-12-05:
+# CVE-2026-140044 in busybox/ssl_client, CVE-2026-107494 in OpenSSL). Naming the packages pulls the
+# patched versions into the runner, the stage that ships, whatever the digest carries.
+RUN apk upgrade --no-cache musl musl-utils zlib \
+    busybox busybox-binsh ssl_client libssl3 libcrypto3
 
 # `output: "standalone"` (ui/next.config.ts) emits a self-contained server.js plus a trimmed node_modules.
 COPY --from=builder --chown=node:node /app/public ./public

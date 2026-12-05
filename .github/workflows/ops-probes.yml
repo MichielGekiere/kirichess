@@ -11,13 +11,15 @@ name: Ops probes (10c.5)
 
 on:
   schedule:
-    # Hourly, 3 minutes past. Off the hour on purpose: scheduled runs at :00 queue behind everyone
-    # else's cron on GitHub's shared runners. Hourly rather than every 15 minutes because
-    # synthetic-play.sh plays a real game, which wakes Neon's compute, and Neon only suspends after
-    # five idle minutes: a 15-minute probe held the database awake a third of every hour on its own.
-    # Heartbeats in infra/betterstack/main.tf use period/grace 21600s each (page after 12h of
-    # silence) because this schedule routinely slips by several hours on a quiet personal repo.
-    - cron: "3 * * * *"
+    # Fallback only. The hourly run is a workflow_dispatch sent at 3 minutes past each hour by the
+    # kirichess-probe-scheduler Cloudflare Worker (infra/probe-scheduler/), because GitHub's own
+    # schedule on this repo slipped to two or three runs a day in December 2026 (gaps up to 23.7h).
+    # This cron stays so the probe still runs, less often, if the Worker or its token dies; every
+    # 6 hours rather than hourly so the two triggers do not double the runs. Each run plays a real
+    # game, which wakes Neon's compute, and Neon only suspends after five idle minutes.
+    # Heartbeats in infra/betterstack/main.tf use period/grace 21600s each (email after 12h of
+    # silence).
+    - cron: "33 */6 * * *"
   workflow_dispatch:
 
 concurrency:

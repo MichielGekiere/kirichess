@@ -1,0 +1,34 @@
+// Cloudflare cron that starts .github/workflows/ops-probes.yml on time.
+// Why this exists, how to deploy it and how to rotate its token: README.md in this directory.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kirichess-probe-scheduler",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-05",
+
+  // Cron only. There is no fetch handler, so there is nothing to serve on a public URL.
+  "workers_dev": false,
+  "preview_urls": false,
+
+  "triggers": {
+    // Three minutes past each hour, same minute ops-probes.yml's cron always intended.
+    "crons": ["3 * * * *"]
+  },
+
+  "vars": {
+    "GITHUB_REPOSITORY": "MichielGekiere/kirichess",
+    "GITHUB_WORKFLOW": "ops-probes.yml",
+    "GITHUB_REF": "main"
+  },
+
+  // Fine-grained PAT, this repository only, "Actions: Read and write" and nothing else.
+  // wrangler secret put GITHUB_DISPATCH_TOKEN
+  "secrets": {
+    "required": ["GITHUB_DISPATCH_TOKEN"]
+  },
+
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  }
+}

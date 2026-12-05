@@ -21,8 +21,11 @@ and [§ 11](../../docs/ops/DEPLOYMENT.md#11-log-retention--aggregation-9c6) for 
   hide a redirect loop or accidental Access re-enable).
 - `betteruptime_heartbeat.synthetic_play` / `neon_storage` (10c.5) - pinged by
   [scripts/synthetic-play.sh](../../scripts/synthetic-play.sh) and
-  [scripts/neon-watch.sh](../../scripts/neon-watch.sh) from `ops-probes.yml` (hourly cron;
-  GitHub schedule on this repo slips by hours, so period/grace are 21600s each).
+  [scripts/neon-watch.sh](../../scripts/neon-watch.sh) from `ops-probes.yml`, which is dispatched
+  hourly by the [probe-scheduler](../probe-scheduler/README.md) Worker (GitHub's own schedule slipped
+  to gaps of up to 24h, so the workflow's cron is now only a 6-hourly fallback). Period/grace are
+  21600s each. Both ride `betteruptime_policy.probes`: one email per incident, no push, no repeats,
+  because a quiet heartbeat usually means the probe did not run, not that the game is down.
   Playwright monitors would do the synthetic in-process at Better Stack and are a paid add-on;
   heartbeats stay inside the free-tier 10-monitor allowance.
 - `logtail_source.metrics` (platform `prometheus_scrape`) - scrapes `/metrics` every 30s,
@@ -148,10 +151,18 @@ terraform output -raw synthetic_play_heartbeat_url | gh secret set SYNTHETIC_HEA
 terraform output -raw neon_watch_heartbeat_url     | gh secret set NEON_WATCH_HEARTBEAT_URL
 ```
 
-The hourly cron is in `ops-probes.yml` and is enabled. GitHub schedule on this repo routinely
-slips by several hours, so the heartbeats use `period` 21600 + `grace` 21600 (page after about
-12 hours of silence). Dispatch **Ops probes (10c.5)** once from the Actions tab after any apply
-that recreates the heartbeat URLs; until that first ping they stay Down.
+The hourly run is a `workflow_dispatch` from the [probe-scheduler](../probe-scheduler/README.md)
+Worker. `ops-probes.yml`'s own cron is a 6-hourly fallback, because GitHub's schedule on this repo
+slipped to gaps of up to 24h. The heartbeats use `period` 21600 + `grace` 21600 (one email after
+about 12 hours of silence, via `betteruptime_policy.probes`). Dispatch **Ops probes (10c.5)** once
+from the Actions tab after any apply that recreates the heartbeat URLs; until that first ping they
+stay Down.
+
+**Applying the 2026-12 quiet-policy change.** The apply creates `betteruptime_severity.probe` and
+`betteruptime_policy.probes` and changes `policy_id`/`push`/`critical_alert` on the two
+heartbeats in place. The heartbeat URLs do not change, so no secret needs replaying. Deploy the
+probe-scheduler Worker first, so hourly runs are already arriving when the GitHub cron drops to
+6-hourly.
 
 `BetterStackAlertingDriftTests` fails the build if those four resource blocks, or the two scripts,
 disappear.

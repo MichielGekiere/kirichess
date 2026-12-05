@@ -22,7 +22,7 @@ run is the intended state.
 | --- | --- | --- |
 | Restore drill (`.github/workflows/restore-drill.yml`) | `17 4 1 * *` | Once, in the first two days of each month |
 | Off-site backup (`.github/workflows/offsite-backup.yml`) | none, until GitHub's DPA is accepted | Do not expect a Sunday run, and do not dispatch it. See [DPA-CHECKLIST.md](../legal/DPA-CHECKLIST.md) |
-| Ops probes 10c.5 (`.github/workflows/ops-probes.yml`) | `3 * * * *` | Hourly, continuously |
+| Ops probes 10c.5 (`.github/workflows/ops-probes.yml`) | `workflow_dispatch` hourly from the probe-scheduler Worker; `33 */6 * * *` fallback | Hourly runs with event `workflow_dispatch`. Only `schedule` runs means the Worker stopped (see item 7) |
 | CodeQL (`.github/workflows/codeql.yml`) | `30 3 * * 1` | Once a week, on a Monday |
 | Semgrep (`.github/workflows/semgrep.yml`) | `0 6 * * 1` | Once a week, on a Monday |
 
@@ -128,6 +128,12 @@ the org tokens `github-actions-deploy`, `github-actions-deploy-2026-10-04`, and
 landed on `main` and a staging deploy succeeded with the per-app tokens. Annual rotation: mint a
 new `fly tokens create deploy -a <app>` for each of the four apps, set the matching environment
 secret, confirm a staging deploy, then revoke the previous four.
+
+**GitHub dispatch token (probe-scheduler).** A fine-grained PAT, this repository only, Actions
+read/write, stored as the `GITHUB_DISPATCH_TOKEN` secret on the `kirichess-probe-scheduler`
+Worker. Expiry: _record the date here when the first token is minted_. When it lapses the Worker
+gets a 401, the hourly runs stop, and only the 6-hourly fallback cron keeps the heartbeats fed.
+Rotation and the exact scopes: [infra/probe-scheduler/README.md](../../infra/probe-scheduler/README.md).
 
 **Neon.** First rotation done 2026-10-04. The live key is `3398623` (`github-actions-2026-10-04`), scoped to project `plain-salad-47730828`, stored as the repository secret `NEON_API_KEY` and in `.env.neon`. `3267669` (`kirichess-api-key`) was revoked the same day. The next rotation is the same shape: `neon auth`, create a project key, store it in both places, confirm `branches list`, then revoke the previous id.
 

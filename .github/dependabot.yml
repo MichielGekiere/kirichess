@@ -43,6 +43,17 @@ updates:
       npm-minor-patch:
         update-types: ["minor", "patch"]
 
+  # The probe-scheduler Worker's tooling (wrangler, typescript). Monthly: dev-only, deployed by hand.
+  - package-ecosystem: "npm"
+    directory: "/infra/probe-scheduler"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      npm-minor-patch:
+        update-types: ["minor", "patch"]
+
   # The workflows themselves (actions/checkout, setup-dotnet, setup-node, ...).
   - package-ecosystem: "github-actions"
     directory: "/"

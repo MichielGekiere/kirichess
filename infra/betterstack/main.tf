@@ -18,7 +18,8 @@
 locals {
   name_suffix = var.environment == "production" ? "" : " (${var.environment})"
 
-  # Shared by the /health/ready check, the two 10c.5 edge monitors, and the two heartbeats.
+  # Shared by the /health/ready check and the two 10c.5 edge monitors. The two heartbeats ride
+  # betteruptime_policy.probes instead (email only, no repeats), see the comment above them.
   policy_id = var.alert_policy_id != null ? tostring(var.alert_policy_id) : betteruptime_policy.kirichess[0].id
 
   # Single source of truth for the wire names 6d.3's Meter instruments take after the OpenTelemetry
@@ -615,24 +616,69 @@ resource "betteruptime_monitor" "edge_site" {
   critical_alert = true
 }
 
-# Period 21600 / grace 21600 (6h + 6h). ops-probes.yml cron's hourly, but GitHub
-# Actions schedule on this repo routinely slips by several hours (observed gaps of ~3-7h, spikes
-# past 9h). The old 900/900 window (page after 30 minutes of silence) false-paged continuously even
-# while every completed run succeeded and pinged. 12 hours of silence is the page now: still catches
-# a silently disabled workflow inside half a day, without paging on GitHub's shared-runner queue.
+# The two heartbeats do not page. They used to ride local.policy_id, the same policy as a real
+# outage: high severity, push with critical_alert, re-paged after 10 minutes, and the whole policy
+# repeated three more times. In December 2026 GitHub's schedule slipped past the 12-hour window five
+# times in one week while every run that did start passed, and each slip opened two incidents (both
+# heartbeats ride the same workflow) at eight notifications each.
+#
+# A silent heartbeat means "the probe did not run" far more often than "the game is broken", and
+# the game being broken is not left to it: edge_api (/health, every 3 minutes) and health_ready
+# (/health/ready, every 30 minutes) still page through local.policy_id. A heartbeat that only fires
+# after 12 hours of silence was never a 3am page anyway. So: one email per incident, no push, no
+# repeats. The failed GitHub Actions run (and its email) is still the fast signal for a probe that
+# runs and fails, see docs/ops/INCIDENTS.md.
+resource "betteruptime_severity" "probe" {
+  name = "KiriChess probe, email only${local.name_suffix}"
+
+  email          = true
+  push           = false
+  sms            = false
+  call           = false
+  critical_alert = false
+}
+
+resource "betteruptime_policy" "probes" {
+  name = "KiriChess probes${local.name_suffix}"
+
+  steps {
+    type        = "instructions"
+    wait_before = 0
+    comment     = <<-EOT
+      **Runbook: [docs/ops/INCIDENTS.md](${local.runbook_url}#alerts-and-what-to-do)**
+
+      A heartbeat went quiet: the ops-probes workflow has not finished a passing run in 12 hours.
+      Check GitHub Actions "Ops probes (10c.5)" first, then the kirichess-probe-scheduler Worker's
+      cron logs in Cloudflare (infra/probe-scheduler/README.md).
+    EOT
+  }
+
+  steps {
+    type        = "escalation"
+    wait_before = 0
+    urgency_id  = betteruptime_severity.probe.id
+    step_members { type = "entire_team" }
+  }
+
+  repeat_count = 0
+}
+
+# Period 21600 / grace 21600 (6h + 6h): 12 hours of silence opens an incident. Hourly runs come
+# from the kirichess-probe-scheduler Worker (infra/probe-scheduler/), with ops-probes.yml's own
+# 6-hourly cron as a fallback; GitHub's schedule alone slipped to gaps of up to 23.7h. The old
+# 900/900 window false-paged continuously even while every completed run succeeded and pinged.
 resource "betteruptime_heartbeat" "synthetic_play" {
   name   = "KiriChess synthetic play${local.name_suffix}"
   period = 21600
   grace  = 21600
 
-  policy_id = local.policy_id
+  policy_id = betteruptime_policy.probes.id
 
-  # I-8-2: email alone cannot wake anybody. critical_alert is the iOS permission that lets a page
-  # through the mute switch and Do Not Disturb; without it the push arrives silently at 3am, which is
-  # the case this whole layer exists for.
+  # Mirrors betteruptime_severity.probe. With a policy set Better Stack notifies through the policy,
+  # so these only matter if policy_id is ever removed - keep them quiet in that case too.
   email          = true
-  push           = true
-  critical_alert = true
+  push           = false
+  critical_alert = false
 }
 
 resource "betteruptime_heartbeat" "neon_storage" {
@@ -640,12 +686,10 @@ resource "betteruptime_heartbeat" "neon_storage" {
   period = 21600
   grace  = 21600
 
-  policy_id = local.policy_id
+  policy_id = betteruptime_policy.probes.id
 
-  # I-8-2: email alone cannot wake anybody. critical_alert is the iOS permission that lets a page
-  # through the mute switch and Do Not Disturb; without it the push arrives silently at 3am, which is
-  # the case this whole layer exists for.
+  # Mirrors betteruptime_severity.probe, see synthetic_play above.
   email          = true
-  push           = true
-  critical_alert = true
+  push           = false
+  critical_alert = false
 }

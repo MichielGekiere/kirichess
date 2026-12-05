@@ -22,6 +22,10 @@ x-e2e-env: &e2e-env
   # delivery: EmailOptions.Enabled also requires Email:ApiKey and Email:FromAddress, both unset here,
   # so LoggingEmailSender stays registered and the confirmation URL goes to stdout instead of Resend.
   - Frontend__BaseUrl=http://localhost:3000
+  # Outside Development LoggingEmailSender withholds the recipient and body, because the body is a
+  # live confirmation/reset link. e2e/fixtures/stack.ts reads that link out of this container's
+  # log, so this throwaway stack opts back in. Never set this on a deploy real people sign up to.
+  - Email__LogBodies=true
   # Without this the confirm-email step is decorative, login never checks it and the spec would
   # prove nothing. See Phase 9b.2 decision 2.
   - Auth__RequireConfirmedEmail=true

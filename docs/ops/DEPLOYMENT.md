@@ -171,7 +171,7 @@ environment. `Sentry__Dsn` is **Deployed** on production `kirichess-api` (reconf
 with `fly secrets list --app kirichess-api`). Staging leaves it unset so staging errors stay out
 of that project; give staging its own DSN only if that is ever wanted. Also left unset on staging:
 `Email__ApiKey` (staging falls back to `LoggingEmailSender`, which is exactly right, nothing should
-email a real inbox from a test environment), `Redis__Configuration` (staging is one machine, no
+email a real inbox from a test environment; it logs only the subject, see § 8 for `Email__LogBodies`), `Redis__Configuration` (staging is one machine, no
 backplane needed), `Metrics__ScrapeToken` (set it the same way as
 production, § 8, only if that endpoint needs to be reachable in staging too). `Authentication:Google:ClientId`
 / `ClientSecret` need their own OAuth client if Google sign-in is ever tested in staging, Google's
@@ -817,6 +817,14 @@ Email verification and password reset are wired end to end but **inert until a p
 configured**: with `Email__ApiKey` empty the server registers `LoggingEmailSender` and writes each
 message to the log instead of sending it. That is the correct state for local development and for
 any environment without a verified sending domain.
+
+Outside Development that log line carries **only the subject**. The recipient and the body, which
+holds the live confirmation or reset link, are logged only with `Email__LogBodies=true`. A reset
+link in a log is a working credential for that account to anyone who can read the log, and
+production drops to this sender without an error the day `Email__ApiKey` goes missing, so the
+default must not depend on someone remembering that. `docker-compose.e2e.yml` sets it because the
+E2E suite reads the link from the container log. On staging, set it only for as long as you need a
+link (`fly secrets set Email__LogBodies=true --app <staging app>`), and unset it afterwards.
 
 Turning it on is four steps, and the first three are DNS.
 

@@ -168,7 +168,9 @@ public static class ReportEndpoints
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Failed to send report-filed notification to {ToEmail}", toEmail);
+                // The address is left out on purpose, same as QueuedEmailSender: it is PII, and with
+                // one configured admin the line is already unambiguous.
+                logger.LogWarning(ex, "Failed to send a report-filed notification to an admin address");
             }
         }
     }

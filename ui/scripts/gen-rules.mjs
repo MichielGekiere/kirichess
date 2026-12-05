@@ -545,7 +545,12 @@ function fill(key, values = {}, rich = {}) {
 }
 
 function table(headers, rows, align = []) {
-  const esc = (value) => String(value).replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+  // Backslash first, so a value ending in "\" cannot swallow the escape added for a following "|".
+  const esc = (value) =>
+    String(value)
+      .replace(/\\/g, "\\\\")
+      .replace(/\|/g, "\\|")
+      .replace(/\r?\n/g, " ");
   const sep = headers.map((_, i) => (align[i] === "r" ? "---:" : "---"));
   return [
     `| ${headers.map(esc).join(" | ")} |`,

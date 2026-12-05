@@ -1118,10 +1118,13 @@ Heartbeats plus GitHub Actions stay inside the free-tier 10-monitor allowance. T
    terraform output -raw neon_watch_heartbeat_url     | gh secret set NEON_WATCH_HEARTBEAT_URL
    ```
 
-3. `NEON_API_KEY` is already set (9c.4). The workflow is enabled and cron'd hourly;
-   GitHub schedule on this repo routinely slips by several hours, so the heartbeats use
-   `period` 21600 + `grace` 21600 (page after about 12 hours of silence). Dispatch **Ops
-   probes (10c.5)** once from the Actions tab after any apply that recreates the heartbeat URLs.
+3. `NEON_API_KEY` is already set (9c.4). The hourly run is a `workflow_dispatch` sent by the
+   `kirichess-probe-scheduler` Cloudflare Worker ([infra/probe-scheduler/](../../infra/probe-scheduler/README.md));
+   the workflow's own cron is a 6-hourly fallback, because GitHub's schedule on this repo slipped
+   to gaps of up to 24h in December 2026. The heartbeats use `period` 21600 + `grace` 21600 and
+   the `KiriChess probes` policy: one email after about 12 hours of silence, no push, no
+   repeats. Dispatch **Ops probes (10c.5)** once from the Actions tab after any apply that
+   recreates the heartbeat URLs.
 
 `BetterStackAlertingDriftTests` and `CiWorkflowDriftTests` fail the build if the Terraform
 resources, the two scripts, or the workflow's schedule disappear.

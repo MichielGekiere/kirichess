@@ -48,19 +48,30 @@ public interface IEmailSender
 
 /// <summary>
 /// Fallback <see cref="IEmailSender"/> for any deploy with no provider configured, and the only
-/// sender in local development. Logs the plain-text part, which by contract contains the full
-/// confirmation/reset URL - so a developer with no Resend key copies the link straight out of the
-/// console and the whole auth lifecycle stays exercisable offline.
+/// sender in local development.
+///
+/// With <paramref name="logBodies"/> on, it logs the recipient and the plain-text part, which by
+/// contract contains the full confirmation/reset URL - so a developer with no Resend key copies the
+/// link straight out of the console, and the E2E suite reads it out of the container log
+/// (<c>e2e/fixtures/stack.ts</c>). Program.cs turns it on in Development, and anywhere
+/// <c>Email:LogBodies=true</c> is set explicitly (<c>docker-compose.e2e.yml</c>).
+///
+/// Everywhere else it is off, and only the subject is logged. That link is a live credential: a
+/// password-reset URL in a shipped log lets anyone who can read the log take the account. Staging
+/// runs this sender on purpose, and production falls back to it silently the day
+/// <c>Email:ApiKey</c> goes missing, so "off unless asked for" is the default that fails safe.
 /// </summary>
-public sealed class LoggingEmailSender : IEmailSender
+public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger, bool logBodies) : IEmailSender
 {
-    private readonly ILogger<LoggingEmailSender> _logger;
-    public LoggingEmailSender(ILogger<LoggingEmailSender> logger) => _logger = logger;
-
     public Task SendAsync(EmailMessage message, CancellationToken ct = default)
     {
-        _logger.LogInformation("Email to {ToEmail} - {Subject}\n{Body}",
-            message.ToEmail, message.Subject, message.TextBody);
+        if (logBodies)
+            logger.LogInformation("Email to {ToEmail} - {Subject}\n{Body}",
+                message.ToEmail, message.Subject, message.TextBody);
+        else
+            logger.LogInformation(
+                "Email not sent (no provider configured) - {Subject}. Recipient and body withheld; " +
+                "set Email:LogBodies=true to log them.", message.Subject);
         return Task.CompletedTask;
     }
 }

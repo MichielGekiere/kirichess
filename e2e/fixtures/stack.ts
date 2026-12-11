@@ -38,7 +38,8 @@ const VERIFY_LINK =
  * LoggingEmailSender, whose own doc comment states the contract this relies on: it logs the
  * plain-text part, "which by contract contains the full confirmation/reset URL". That URL is built
  * by the same EmailTemplates.Confirmation call a real send would use, so following it exercises
- * /verify-email and POST /api/auth/confirm-email for real.
+ * /verify-email and POST /api/auth/confirm-email for real. Outside Development the sender withholds
+ * the body unless Email__LogBodies=true, which docker-compose.e2e.yml sets for exactly this reason.
  *
  * Outside Development the log provider is AddJsonConsole (Program.cs), i.e. one JSON object per
  * line. The line is PARSED rather than regexed, because System.Text.Json's default encoder escapes

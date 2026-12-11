@@ -297,7 +297,12 @@ if (emailOptions.Enabled)
 }
 else
 {
-    builder.Services.AddSingleton<IEmailSender, LoggingEmailSender>();
+    // Bodies carry live confirmation/reset links, so they reach the log only where someone asked
+    // for that: local development, or an explicit Email:LogBodies=true (the E2E overlay).
+    var logEmailBodies = builder.Environment.IsDevelopment()
+                         || builder.Configuration.GetValue("Email:LogBodies", false);
+    builder.Services.AddSingleton<IEmailSender>(sp =>
+        new LoggingEmailSender(sp.GetRequiredService<ILogger<LoggingEmailSender>>(), logEmailBodies));
 }
 
 // --- Web push (11b.1 follow-up) ---

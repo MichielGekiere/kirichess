@@ -96,7 +96,8 @@ public sealed class DisplayNameService
 
         // All 99 taken - an id-derived name that cannot collide. This is a signal somebody is farming
         // a name, not a routine event.
-        _logger.LogInformation("DeriveAvailableAsync exhausted the 1-99 suffix search for {Sanitized}", sanitized);
+        // The base name is not logged: it can be the local part of the user's email address (above).
+        _logger.LogInformation("DeriveAvailableAsync exhausted the 1-99 suffix search; using an id-derived name");
         var fallback = $"Player-{Guid.NewGuid():N}";
         return fallback.Length > _options.MaxLength ? fallback[.._options.MaxLength] : fallback;
     }
